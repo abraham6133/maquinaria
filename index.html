@@ -641,14 +641,33 @@
           <option value="25.6866,-100.3161">Monterrey</option>
         </select>
       </label>
-      <label>Largo del bache (cm)<input id="b-largo" type="number" min="1" step="any" required value="60"></label>
-      <label>Ancho del bache (cm)<input id="b-ancho" type="number" min="1" step="any" required value="40"></label>
-      <label>Profundidad (cm)<input id="b-prof" type="number" min="1" step="any" required value="5"></label>
-      <label>Número de baches<input id="b-num" type="number" min="1" step="1" required value="3"></label>
+      <label>Largo del bache (cm)<input id="b-largo" type="number" min="1" max="2000" step="any" required value="60"></label>
+      <label>Ancho del bache (cm)<input id="b-ancho" type="number" min="1" max="2000" step="any" required value="40"></label>
+      <label>Profundidad (cm)<input id="b-prof" type="number" min="1" max="50" step="any" required value="5"></label>
+      <label>Número de baches<input id="b-num" type="number" min="1" max="500" step="1" required value="3"></label>
       <button class="btn btn-primary" type="submit">Calcular</button>
     </form>
     <div class="out" id="bacheo-out" aria-live="polite">
       <p>Ingresa las medidas y elige tu ciudad. Calculamos el volumen y las toneladas de mezcla asfáltica, y consultamos el pronóstico de lluvia de los próximos 3 días.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="costo">
+  <div class="sec-head">
+    <span class="eyebrow">Costo de bacheo</span>
+    <h2>Calcula cuánto te cuesta la mezcla</h2>
+  </div>
+  <div class="planner">
+    <form id="costo-form">
+      <label>Mezcla asfáltica (t)<input id="c-ton" type="number" min="0.001" max="1000" step="any" required value="0.085"></label>
+      <label>Precio de la mezcla por tonelada (MXN, sin IVA)<input id="c-precio" type="number" min="1" max="100000" step="any" required placeholder="Pídelo a tu proveedor"></label>
+      <label>Mano de obra total (MXN, sin IVA)<input id="c-mano" type="number" min="0" max="10000000" step="any" value="0"></label>
+      <label>Desperdicio (%)<input id="c-desp" type="number" min="0" max="50" step="1" value="0"></label>
+      <button class="btn btn-primary" type="submit">Calcular costo</button>
+    </form>
+    <div class="out" id="costo-out" aria-live="polite">
+      <p>Las toneladas se llenan solas cuando usas el Planeador de bacheo. Escribe el precio por tonelada que te dio tu proveedor y te damos el costo total con IVA.</p>
     </div>
   </div>
 </section>
@@ -714,6 +733,7 @@ document.getElementById('bacheo-form').addEventListener('submit', async (e) => {
   const { volumen, toneladas } = calcularMezcla(v('b-largo'), v('b-ancho'), v('b-prof'), v('b-num'));
   let html = `<div>Volumen total</div><div class="big">${volumen.toFixed(3)} m³</div>
               <div>Mezcla asfáltica estimada</div><div class="big">${toneladas.toFixed(3)} t (${Math.round(toneladas*1000)} kg)</div>`;
+  document.getElementById('c-ton').value = toneladas.toFixed(3); // pasa las toneladas al cálculo de costo
   out.innerHTML = html + '<p>Consultando pronóstico…</p>';
   try {
     const dias = await pronostico(lat, lon);
@@ -727,5 +747,22 @@ document.getElementById('bacheo-form').addEventListener('submit', async (e) => {
     html += `<p class="err">No se pudo consultar el pronóstico (${err.message}). El cálculo de mezcla sí es válido.</p>`;
   }
   out.innerHTML = html;
+});
+
+// Costo de bacheo: toneladas × precio + desperdicio + mano de obra + IVA
+const IVA = 0.16;
+const mxn = n => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+document.getElementById('costo-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = id => parseFloat(document.getElementById(id).value) || 0;
+  const ton = v('c-ton') * (1 + v('c-desp') / 100);
+  const mezcla = ton * v('c-precio');
+  const subtotal = mezcla + v('c-mano');
+  const iva = subtotal * IVA;
+  document.getElementById('costo-out').innerHTML =
+    `<div>Mezcla a comprar (con desperdicio)</div><div class="big">${ton.toFixed(3)} t</div>
+     <div>Costo de la mezcla</div><div class="big">${mxn(mezcla)}</div>
+     <div>Subtotal con mano de obra</div><div class="big">${mxn(subtotal)}</div>
+     <div>Total con IVA (16%)</div><div class="big">${mxn(subtotal + iva)}</div>`;
 });
 </script>
